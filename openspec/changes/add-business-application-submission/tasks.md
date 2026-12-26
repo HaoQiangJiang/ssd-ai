@@ -64,9 +64,9 @@
 
 ## 7. 安全与访问控制
 
-- [ ] 7.1 配置 Spring Security：`/api/v1/business-applications` 要求 `authenticated()`；未认证返回 401（无重定向）；配置测试用认证（Basic 或 JWT stub）
+- [x] 7.1 配置 Spring Security：`/api/v1/business-applications` 要求 `authenticated()`；未认证返回 401（无重定向）；配置测试用认证（Basic 或 JWT stub）
   - 验证：集成测试——无凭据 POST → 401、带凭据 → 201
-- [ ] 7.2 归属写入与日志掩码（design.md D7）：userId 仅从 SecurityContext principal 取并显式传参给 service（请求体 `userId` 不参与写入）；日志掩码 userId（前 4 字符 + `***`）与 idempotencyKey（前 8 字符 + `***`）
+- [x] 7.2 归属写入与日志掩码（design.md D7）：userId 仅从 SecurityContext principal 取并显式传参给 service（请求体 `userId` 不参与写入）；日志掩码 userId（前 4 字符 + `***`）与 idempotencyKey（前 8 字符 + `***`）
   - 验证：集成测试——用户 A 请求体携带 `userId`=B，落库 `user_id`=A（对应 spec「请求参数篡改 userId 被忽略」）；A/B 同幂等键各建一条（对应「幂等键按用户隔离」）；日志断言不出现明文 userId/idempotencyKey
 
 ## 8. 集成测试与场景验收

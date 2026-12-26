@@ -1,5 +1,6 @@
 package com.example.businessapplication.service;
 
+import com.example.businessapplication.common.LogMasking;
 import com.example.businessapplication.domain.ApplicationNoGenerator;
 import com.example.businessapplication.domain.BusinessApplication;
 import com.example.businessapplication.exception.ApplicationNumberExhaustedException;
@@ -178,7 +179,7 @@ public class ApplicationSubmitService {
             // Degrade mode: no placeholder, so nothing to backfill or release — correctness
             // rests on uk_user_idem alone (D4).
             log.debug("Idempotency store unavailable, degrading to DB-only path for user={} key={}",
-                    userId, idempotencyKey);
+                    LogMasking.maskUserId(userId), LogMasking.maskKey(idempotencyKey));
             return submitWithDbFirstCheck(userId, amount, idempotencyKey, fingerprint, null);
         }
         String ownerToken = probe.ownerToken().orElseThrow(
@@ -223,7 +224,8 @@ public class ApplicationSubmitService {
             // Placeholder says DONE but the DB has no record (evicted row, out-of-band delete):
             // treat the placeholder as stale and fall back to the bounded wait rather than
             // trusting a result we cannot prove exists.
-            log.warn("DONE placeholder without a DB record for user={} key={}", userId, idempotencyKey);
+            log.warn("DONE placeholder without a DB record for user={} key={}",
+                    LogMasking.maskUserId(userId), LogMasking.maskKey(idempotencyKey));
         }
         return awaitInProgressRecord(userId, idempotencyKey, fingerprint);
     }
@@ -270,19 +272,23 @@ public class ApplicationSubmitService {
                 guard.doneJson(saved.getApplicationNo(), saved.getRequestFingerprint()));
         if (result == null) {
             log.warn("Backfill of idempotency key user={} key={} returned no result (bounded in-process "
-                    + "retries exhausted); response is unaffected", userId, idempotencyKey);
+                    + "retries exhausted); response is unaffected",
+                    LogMasking.maskUserId(userId), LogMasking.maskKey(idempotencyKey));
         } else {
-            log.debug("Backfilled idempotency key user={} key={} -> {}", userId, idempotencyKey, result);
+            log.debug("Backfilled idempotency key user={} key={} -> {}",
+                    LogMasking.maskUserId(userId), LogMasking.maskKey(idempotencyKey), result);
         }
     }
 
     private void release(Long userId, String idempotencyKey, String ownerToken) {
         try {
             String result = guard.release(userId, idempotencyKey, ownerToken);
-            log.debug("Released idempotency key user={} key={} -> {}", userId, idempotencyKey, result);
+            log.debug("Released idempotency key user={} key={} -> {}",
+                    LogMasking.maskUserId(userId), LogMasking.maskKey(idempotencyKey), result);
         } catch (RuntimeException e) {
             // The insert already failed; a release hiccup must not mask the original exception.
-            log.warn("Release of idempotency key user={} key={} failed", userId, idempotencyKey, e);
+            log.warn("Release of idempotency key user={} key={} failed",
+                    LogMasking.maskUserId(userId), LogMasking.maskKey(idempotencyKey), e);
         }
     }
 
@@ -331,7 +337,7 @@ public class ApplicationSubmitService {
             if (contains(message, UK_USER_IDEM)) {
                 // Idempotency slot taken by a concurrent writer: converge, do not burn a number.
                 log.debug("uk_user_idem conflict for user={} key={} on attempt {}; converging",
-                        userId, idempotencyKey, attempt);
+                        LogMasking.maskUserId(userId), LogMasking.maskKey(idempotencyKey), attempt);
                 return convergeDbOnly(userId, idempotencyKey, fingerprint);
             }
             if (contains(message, UK_APPLICATION_NO)) {
@@ -340,7 +346,7 @@ public class ApplicationSubmitService {
             // 1062 without a recognizable key name: the winner may not have committed yet, so
             // convergence (recheck → bounded wait) is the safe reading.
             log.debug("DuplicateKeyException without a known key name for user={} key={}; converging",
-                    userId, idempotencyKey);
+                    LogMasking.maskUserId(userId), LogMasking.maskKey(idempotencyKey));
             return convergeDbOnly(userId, idempotencyKey, fingerprint);
         }
         if (e instanceof CannotAcquireLockException
@@ -349,7 +355,8 @@ public class ApplicationSubmitService {
             // Lock-wait / deadlock / statement-timeout families: no key name in the message, so
             // the recheck decides (D5).
             log.debug("{} conflict for user={} key={} on attempt {}; converging",
-                    e.getClass().getSimpleName(), userId, idempotencyKey, attempt);
+                    e.getClass().getSimpleName(), LogMasking.maskUserId(userId),
+                    LogMasking.maskKey(idempotencyKey), attempt);
             return convergeDbOnly(userId, idempotencyKey, fingerprint);
         }
         // Outside the four families (e.g. a non-unique DataIntegrityViolationException): the
@@ -365,11 +372,11 @@ public class ApplicationSubmitService {
                                                 int attempt) {
         if (attempt >= ApplicationNoGenerator.MAX_ATTEMPTS) {
             log.warn("uk_application_no collision {} times in a row for user={} key={}",
-                    attempt, userId, idempotencyKey);
+                    attempt, LogMasking.maskUserId(userId), LogMasking.maskKey(idempotencyKey));
             throw new ApplicationNumberExhaustedException(ApplicationNoGenerator.MAX_ATTEMPTS);
         }
         log.debug("uk_application_no collision for user={} key={} on attempt {}; retrying with a new number",
-                userId, idempotencyKey, attempt, e);
+                LogMasking.maskUserId(userId), LogMasking.maskKey(idempotencyKey), attempt, e);
         return null;
     }
 
@@ -440,7 +447,8 @@ public class ApplicationSubmitService {
             }
             poll++;
         }
-        log.debug("IN_PROGRESS wait expired for user={} key={} after {} polls", userId, idempotencyKey, poll);
+        log.debug("IN_PROGRESS wait expired for user={} key={} after {} polls",
+                LogMasking.maskUserId(userId), LogMasking.maskKey(idempotencyKey), poll);
         throw new IdempotencyInProgressException("No record for idempotency key user=" + userId
                 + " key=" + idempotencyKey + " within the bounded IN_PROGRESS wait");
     }
