@@ -20,11 +20,11 @@
 
 ## 3. 数据层与领域模型
 
-- [ ] 3.1 实现实体 `BusinessApplication`（字段：id、applicationNo、userId、amount、status、idempotencyKey、requestFingerprint、createdAt、updatedAt）与枚举 `ApplicationStatus`（初始仅 `PENDING`）
+- [x] 3.1 实现实体 `BusinessApplication`（字段：id、applicationNo、userId、amount、status、idempotencyKey、requestFingerprint、createdAt、updatedAt）与枚举 `ApplicationStatus`（初始仅 `PENDING`）
   - 验证：实体映射与表列一致（启动时 JPA/Flyway schema 校验或 2.1 对照）
-- [ ] 3.2 实现仓储 `BusinessApplicationRepository`：`save`、`findByUserIdAndIdempotencyKey`（幂等分支命中后须比对 `requestFingerprint`：一致 → 201 replay；不一致 → 409 `IDEMPOTENCY_PAYLOAD_MISMATCH`，见 D2）、`existsByApplicationNo`
+- [x] 3.2 实现仓储 `BusinessApplicationRepository`：`save`、`findByUserIdAndIdempotencyKey`（幂等分支命中后须比对 `requestFingerprint`：一致 → 201 replay；不一致 → 409 `IDEMPOTENCY_PAYLOAD_MISMATCH`，见 D2）、`existsByApplicationNo`
   - 验证：单元测试（Testcontainers 真实 DB）三个方法行为正确，含 `uk_user_idem` 命中查询与指纹比对
-- [ ] 3.3 实现 `ApplicationNoGenerator`：`BA-<yyyyMMdd>-<12hex>`（总长 24 字符；`SecureRandom` 6 字节 hex），暴露 `generate()` 与冲突重试语义（供 service 层调用，至多尝试 3 次含首次，OQ5，见 D3）
+- [x] 3.3 实现 `ApplicationNoGenerator`：`BA-<yyyyMMdd>-<12hex>`（总长 24 字符；`SecureRandom` 6 字节 hex），暴露 `generate()` 与冲突重试语义（供 service 层调用，至多尝试 3 次含首次，OQ5，见 D3）
   - 验证：单元测试——格式正则匹配、同日两次生成不同、`SecureRandom` 可注入（测试可控碰撞）
 
 ## 4. 幂等层（Redis）
