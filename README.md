@@ -76,11 +76,11 @@
 ### 1. 启动依赖（MySQL 与 Redis）
 
 > `dev` profile 默认连接 `localhost:3306/business_application`（`root/root`）与 `localhost:6379`。
-> 若本机 3306 已被其他服务占用（例如 Dify 栈的 `mysql-local`），请另起容器映射到其他端口，并用环境变量覆盖连接地址（见下方示例）。
+> 若本机 3306 已被其他服务占用，可把项目 MySQL 映射到其他端口，并用环境变量覆盖连接地址。
 
 ```bash
-# 专用 MySQL 8.4（映射到 3307，避免冲突）
-docker run -d --name ba-mysql -p 3307:3306 \
+# 专用 MySQL 8.4（宿主机 3306）
+docker run -d --name ba-mysql -p 3306:3306 \
   -e MYSQL_DATABASE=business_application \
   -e MYSQL_ROOT_PASSWORD=root \
   mysql:8.4
@@ -89,6 +89,8 @@ docker run -d --name ba-mysql -p 3307:3306 \
 docker run -d --name ba-redis -p 6379:6379 redis:7-alpine
 ```
 
+> 本机备注：原有 `mysql-local`（`/Users/aimeiyuan/mysql-docker`）已迁至宿主机 **3307**，3306 留给本项目 `ba-mysql`；Dify 栈使用内置 PostgreSQL，不受影响。
+
 ### 2. 启动应用
 
 ```bash
@@ -96,21 +98,19 @@ export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
 export PATH="$JAVA_HOME/bin:/opt/homebrew/bin:$PATH"
 
 SPRING_PROFILES_ACTIVE=dev \
-SPRING_DATASOURCE_URL='jdbc:mysql://localhost:3307/business_application?useSSL=false&serverTimezone=UTC&characterEncoding=utf8' \
-SPRING_DATASOURCE_USERNAME=root \
-SPRING_DATASOURCE_PASSWORD=root \
-SPRING_DATA_REDIS_HOST=localhost \
-SPRING_DATA_REDIS_PORT=6379 \
 SPRING_SECURITY_USER_NAME=10001 \
-SPRING_SECURITY_USER_PASSWORD=secret \
+SPRING_SECURITY_USER_PASSWORD='$2y$10$RlfjtYoRrCzUDucGUzaPruX9WVj3k7KpBDgFZPFEfg4MBKy/X51YC' \
 ./mvnw spring-boot:run
 ```
+
+（`dev` profile 默认即 `jdbc:mysql://localhost:3306/business_application`、`root/root`、Redis `localhost:6379`；如 MySQL/Redis 不在默认地址，再用 `SPRING_DATASOURCE_URL` / `SPRING_DATASOURCE_USERNAME` / `SPRING_DATASOURCE_PASSWORD` / `SPRING_DATA_REDIS_HOST` / `SPRING_DATA_REDIS_PORT` 覆盖。上面密码哈希对应明文 `secret`，请保留单引号避免 `$` 被 shell 展开。）
 
 说明：
 
 - **必须激活 `dev` profile**（或自行提供 `spring.datasource.*` / `spring.data.redis.*`）：`application.yml` 默认段没有数据源配置，直接启动会报 `Failed to configure a DataSource`。
 - 启动时 Flyway 自动执行 `V1__create_business_application.sql` 建表，JPA `ddl-auto: validate` 校验实体映射。
 - **认证用户名必须是数字**（如 `10001`）：Controller 用 `Long.parseLong(authentication.getName())` 解析 `userId`。主代码未定义 `UserDetailsService`，Spring Boot 默认用户名为 `user`，因此需通过 `SPRING_SECURITY_USER_NAME` / `SPRING_SECURITY_USER_PASSWORD` 覆盖（或自行注册 `UserDetailsService` Bean）。
+- **密码必须填 BCrypt 哈希**：主代码注册了 `BCryptPasswordEncoder` Bean，Spring Boot 会把 `spring.security.user.password` 当作**已编码密码**直接比对；填明文（如 `secret`）会导致 Basic 认证始终 401。可用 `htpasswd -bnBC 10 "" secret` 生成哈希。
 
 也可以先打包再运行：
 
@@ -281,6 +281,6 @@ openspec status --change add-business-application-submission
 ## 已知注意事项
 
 - `IdempotencyReconciler.reconcile()` 标注了 `@Scheduled(fixedDelayString = "PT1H", initialDelayString = "PT1M")`，但当前主代码**未启用 `@EnableScheduling`**，因此定时对账不会自动触发，仅可手动或通过测试调用；如需自动对账需在配置类上补充 `@EnableScheduling`。
-- 主代码未定义生产用 `UserDetailsService`，运行 `dev` profile 时请用 `SPRING_SECURITY_USER_NAME`（数字）/ `SPRING_SECURITY_USER_PASSWORD` 覆盖默认用户，或自行接入认证体系。
+- 主代码未定义生产用 `UserDetailsService`，运行 `dev` profile 时请用 `SPRING_SECURITY_USER_NAME`（数字）/ `SPRING_SECURITY_USER_PASSWORD`（**BCrypt 哈希**，因主代码注册了 `BCryptPasswordEncoder`）覆盖默认用户，或自行接入认证体系。
 - 默认 `idem.redis.strict=false` 时 Redis 不可达应用仍可启动并退化为 DB-only 路径；生产环境如需快速失败可设为 `true`。
 - 本仓库为演示 / 验证用途，未附带生产部署脚本与许可证文件。
