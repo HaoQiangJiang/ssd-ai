@@ -53,13 +53,13 @@
 
 ## 6. API 层
 
-- [ ] 6.1 定义请求/响应 DTO：`SubmitBusinessApplicationRequest`（`amount`：`@NotNull @DecimalMin(value="0", inclusive=false)` + `@Digits(integer=16, fraction=2)` 拦超两位小数（OQ1：直接 400 `AMOUNT_INVALID`，不舍入；上限为 DECIMAL(18,2) 技术上限 9999999999999999.99），BigDecimal）、`SubmitBusinessApplicationResponse`（applicationNo、status、amount）；请求体含 `userId` 或 `idempotencyKey` 字段时不映射（均忽略，键只认请求头，design.md D1）
+- [x] 6.1 定义请求/响应 DTO：`SubmitBusinessApplicationRequest`（`amount`：`@NotNull @DecimalMin(value="0", inclusive=false)` + `@Digits(integer=16, fraction=2)` 拦超两位小数（OQ1：直接 400 `AMOUNT_INVALID`，不舍入；上限为 DECIMAL(18,2) 技术上限 9999999999999999.99），BigDecimal）、`SubmitBusinessApplicationResponse`（applicationNo、status、amount）；请求体含 `userId` 或 `idempotencyKey` 字段时不映射（均忽略，键只认请求头，design.md D1）
   - 验证：DTO 校验单元测试（金额 null / 0 / 负数 / 合法值 / 超两位小数 `100.005` 被拒 / `100.0`、`100.00` 与 `100` 等价合法）
-- [ ] 6.2 实现 `BusinessApplicationController`：`POST /api/v1/business-applications`，从 SecurityContext principal 取 userId 并显式传参给 service（Service 不依赖 `SecurityContextHolder`，design.md D7）；读 `Idempotency-Key` 请求头并校验——缺失 → 400 `IDEMPOTENCY_KEY_REQUIRED`，非法（1–64 字符、`[A-Za-z0-9._:-]`）→ 400 `IDEMPOTENCY_KEY_INVALID`（D1），合法调用 service，返回 201
+- [x] 6.2 实现 `BusinessApplicationController`：`POST /api/v1/business-applications`，从 SecurityContext principal 取 userId 并显式传参给 service（Service 不依赖 `SecurityContextHolder`，design.md D7）；读 `Idempotency-Key` 请求头并校验——缺失 → 400 `IDEMPOTENCY_KEY_REQUIRED`，非法（1–64 字符、`[A-Za-z0-9._:-]`）→ 400 `IDEMPOTENCY_KEY_INVALID`（D1），合法调用 service，返回 201
   - 验证：`@WebMvcTest`——201 响应体、请求头缺失/非法各自 400 错误码、请求体 userId 与 idempotencyKey 被忽略
-- [ ] 6.3 实现全局异常处理 `@RestControllerAdvice`，对齐 design.md D6 错误契约表：`MethodArgumentNotValidException` → 400 `AMOUNT_INVALID`、键校验异常 → 400 `IDEMPOTENCY_KEY_REQUIRED`/`IDEMPOTENCY_KEY_INVALID`、`IdempotencyInProgressException` → 409 `IDEMPOTENCY_IN_PROGRESS` + `Retry-After: 1`、payload 不匹配 → 409 `IDEMPOTENCY_PAYLOAD_MISMATCH`、Redis strict 模式宕机 → 503 `IDEMPOTENCY_STORE_UNAVAILABLE`、兜底 `DataAccessException` → 500 `INTERNAL_ERROR`（不暴露堆栈）；5.2 编号重试耗尽抛出的应用异常同样映射 500 `INTERNAL_ERROR`（OQ5）；注意 5.2 的 `DuplicateKeyException` 本身在协调者内消化，不进全局处理器
+- [x] 6.3 实现全局异常处理 `@RestControllerAdvice`，对齐 design.md D6 错误契约表：`MethodArgumentNotValidException` → 400 `AMOUNT_INVALID`、键校验异常 → 400 `IDEMPOTENCY_KEY_REQUIRED`/`IDEMPOTENCY_KEY_INVALID`、`IdempotencyInProgressException` → 409 `IDEMPOTENCY_IN_PROGRESS` + `Retry-After: 1`、payload 不匹配 → 409 `IDEMPOTENCY_PAYLOAD_MISMATCH`、Redis strict 模式宕机 → 503 `IDEMPOTENCY_STORE_UNAVAILABLE`、兜底 `DataAccessException` → 500 `INTERNAL_ERROR`（不暴露堆栈）；5.2 编号重试耗尽抛出的应用异常同样映射 500 `INTERNAL_ERROR`（OQ5）；注意 5.2 的 `DuplicateKeyException` 本身在协调者内消化，不进全局处理器
   - 验证：`@WebMvcTest` 或集成测试——逐条对照 D6 契约表断言状态码、错误码与响应头
-- [ ] 6.4 实现 DONE 重放响应（design.md D6 定论）：同键同指纹命中 `DONE` → 按原 applicationNo 返回原申请，201 同体（与首次提交响应一致）
+- [x] 6.4 实现 DONE 重放响应（design.md D6 定论）：同键同指纹命中 `DONE` → 按原 applicationNo 返回原申请，201 同体（与首次提交响应一致）
   - 验证：controller 测试断言重放分支为 201 且响应体与首次一致
 
 ## 7. 安全与访问控制
