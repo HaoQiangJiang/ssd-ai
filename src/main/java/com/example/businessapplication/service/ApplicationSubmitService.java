@@ -332,8 +332,8 @@ public class ApplicationSubmitService {
                                       String fingerprint,
                                       DataAccessException e,
                                       int attempt) {
-        if (e instanceof DuplicateKeyException duplicate) {
-            String message = causeChainMessage(duplicate);
+        if (isDuplicateKeyViolation(e)) {
+            String message = causeChainMessage(e);
             if (contains(message, UK_USER_IDEM)) {
                 // Idempotency slot taken by a concurrent writer: converge, do not burn a number.
                 log.debug("uk_user_idem conflict for user={} key={} on attempt {}; converging",
@@ -491,6 +491,35 @@ public class ApplicationSubmitService {
 
     private static boolean contains(String message, String needle) {
         return message != null && message.contains(needle);
+    }
+
+    /**
+     * True for Spring's {@link DuplicateKeyException} and for a JPA duplicate-key failure.
+     * {@code JpaRepository#saveAndFlush} converts Hibernate's {@code ConstraintViolationException}
+     * via {@code HibernateJpaDialect} into a plain {@code DataIntegrityViolationException}
+     * (bypassing the 1062 {@code DuplicateKeyException} mapping), so we also recognise MySQL
+     * error 1062 on the cause chain or the "Duplicate entry" text. Non-duplicate integrity
+     * violations (e.g. not-null) still return {@code false} and fall through to 500.
+     */
+    private static boolean isDuplicateKeyViolation(DataAccessException e) {
+        if (e instanceof DuplicateKeyException) {
+            return true;
+        }
+        if (!(e instanceof org.springframework.dao.DataIntegrityViolationException)) {
+            return false;
+        }
+        for (Throwable current = e; current != null && current != current.getCause();
+             current = current.getCause()) {
+            if (current instanceof java.sql.SQLIntegrityConstraintViolationException sqlEx
+                    && sqlEx.getErrorCode() == 1062) {
+                return true;
+            }
+            String msg = current.getMessage();
+            if (msg != null && msg.contains("Duplicate entry")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static String sha256Hex(String value) {

@@ -71,9 +71,9 @@
 
 ## 8. 集成测试与场景验收
 
-- [ ] 8.1 搭建集成测试基座：Testcontainers（MySQL + Redis）、`@SpringBootTest` + `MockMvc`/`TestRestTemplate`、每用例独立幂等键与用户
+- [x] 8.1 搭建集成测试基座：Testcontainers（MySQL + Redis）、`@SpringBootTest` + `MockMvc`/`TestRestTemplate`、每用例独立幂等键与用户
   - 验证：基座跑通一个冒烟用例（合法提交 → 201 + DB 记录）
-- [ ] 8.2 spec 场景全量映射（对照 `specs/business-application-submission/spec.md`，逐场景断言，共 24 个）：
+- [x] 8.2 spec 场景全量映射（对照 `specs/business-application-submission/spec.md`，逐场景断言，共 24 个）：
   - 提交成功（4）：首次提交 201 / 未认证 401 / 键缺失 400 `IDEMPOTENCY_KEY_REQUIRED` / 键非法 400 `IDEMPOTENCY_KEY_INVALID`
   - 金额（4）：金额缺失 / 金额为零 / 金额为负 / 金额超两位小数被拒 400 `AMOUNT_INVALID`（OQ1）
   - 编号（2）：编号格式 `BA-<yyyyMMdd>-<12hex>` 与唯一性 / 并发冲突重试（补充断言：至多 3 次含首次、3 次均碰撞 → 500 `INTERNAL_ERROR`，OQ5）
@@ -81,5 +81,5 @@
   - 归属（2）：userId 篡改被忽略 / 幂等键按用户隔离
   - 事务（2）：DB 异常不返回成功 / 回滚释放占位
   - 验证：24 个场景全部有对应测试方法且通过（`./mvnw test` 全绿）；测试命名与场景一一对应便于追溯
-- [ ] 8.3 运行 `openspec validate add-business-application-submission --strict` 与 `openspec status`，确认 change 工件与 spec 一致
+- [x] 8.3 运行 `openspec validate add-business-application-submission --strict` 与 `openspec status`，确认 change 工件与 spec 一致
   - 验证：validate 通过、无 lint 警告
